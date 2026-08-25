@@ -13,10 +13,62 @@ import { challenges } from '../data/datacache'
 import * as security from '../lib/insecurity'
 import * as utils from '../lib/utils'
 
+function hasDangerousPattern (input: string): boolean {
+  const dangerousPatterns = [
+    /constructor/i,
+    /prototype/i,
+    /__proto__/i,
+    /process/i,
+    /require/i,
+    /exec/i,
+    /spawn/i,
+    /Function/i,
+    /global/i,
+    /mainModule/i,
+    /child_process/i,
+    /import/i,
+    /eval/i,
+    /this/i,
+    /Reflect/i,
+    /Proxy/i,
+    /Object/i,
+    /Symbol/i,
+    /String/i,
+    /fromCharCode/i,
+    /fromCodePoint/i,
+    /join/i,
+    /concat/i,
+    /slice/i,
+    /substr/i,
+    /substring/i,
+    /split/i,
+    /apply/i,
+    /call/i,
+    /bind/i,
+    /Buffer/i,
+    /module/i,
+    /exports/i,
+    /setTimeout/i,
+    /setInterval/i,
+    /\\/, // backslash
+    /`/, // backtick
+    /([\w\]\)\'\"\`\{\}\,])\s*\[\s*[^\]]*[a-zA-Z][^\]]*\]/i // bracket property access with letters
+  ]
+
+  return dangerousPatterns.some(pattern => pattern.test(input))
+}
+
 export function b2bOrder () {
   return ({ body }: Request, res: Response, next: NextFunction) => {
     if (utils.isChallengeEnabled(challenges.rceChallenge) || utils.isChallengeEnabled(challenges.rceOccupyChallenge)) {
       const orderLinesData = body.orderLinesData || ''
+      
+      if (hasDangerousPattern(orderLinesData)) {
+        res.status(400)
+        next(new Error('Invalid order lines data: security policy violation'))
+        return
+      }
+
       try {
         const sandbox = { safeEval, orderLinesData }
         vm.createContext(sandbox)
